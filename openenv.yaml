@@ -1,0 +1,77 @@
+name: code-review-assistant
+version: "1.0.0"
+description: >
+  An agent environment where the model acts as a code reviewer.
+  Given a code diff, the agent must identify bugs, security vulnerabilities,
+  and code quality issues across three tasks of increasing difficulty.
+
+author: hackathon-submission
+tags:
+  - openenv
+  - code-review
+  - security
+  - developer-tools
+
+observation_space:
+  type: object
+  fields:
+    task_id: string
+    diff: string
+    language: string
+    context: string
+    step_number: integer
+    max_steps: integer
+    found_issues: "list[string]"
+    feedback: string
+
+action_space:
+  type: object
+  fields:
+    issues: "list[string]  # one sentence per issue found"
+    done: "boolean  # set True when review is complete"
+
+reward:
+  type: float
+  range: [0.0, 1.0]
+  shape: dense
+  description: >
+    Weighted combination of issue coverage (0.75), step efficiency (0.15),
+    minus noise and repeat penalties. Provided at every step.
+
+tasks:
+  - id: task_easy
+    difficulty: easy
+    language: python
+    description: >
+      A utility divide() function had its zero-check removed.
+      Agent must find: division-by-zero risk, missing guard, absent error handling.
+    max_steps: 3
+    grader: graders.grade_easy
+
+  - id: task_medium
+    difficulty: medium
+    language: python
+    description: >
+      Authentication module refactored to use raw SQL (SQL injection) and MD5
+      password hashing (no salt, timing attacks).
+      Agent must find: SQL injection, weak hash, missing salt, timing vulnerability.
+    max_steps: 5
+    grader: graders.grade_medium
+
+  - id: task_hard
+    difficulty: hard
+    language: python
+    description: >
+      Redis-backed rate limiter with a TOCTOU race condition, IP spoofing via
+      X-Forwarded-For, and broken sliding-window TTL logic.
+      Agent must find: race condition, IP spoofing, TTL bug, non-atomic operation.
+    max_steps: 7
+    grader: graders.grade_hard
+
+entry_point: "environment:make_env"
+inference_script: inference.py
+baseline_scores:
+  task_easy: 0.85
+  task_medium: 0.72
+  task_hard: 0.61
+  average: 0.73
